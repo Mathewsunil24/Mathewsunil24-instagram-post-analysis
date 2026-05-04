@@ -1,0 +1,26 @@
+Instagram Post Analysis Report
+==================================
+
+Insights
+--------
+- Average likes per post: 4543.3
+- Average engagement rate: 13.06%
+- Top hashtags: #creator, #community, #analytics, #tips, #growth
+- Best posting hour: 20:00
+- Best posting day: Friday
+- Caption length vs engagement correlation: 0.241 (positive)
+
+Model Metrics
+-------------
+MAE: 50.0584
+RMSE: 65.9440
+R2: 0.9910
+
+Best Posting Window
+-------------------
+Best hour: 20:00
+Best day: Friday
+
+Caption Length Correlation
+--------------------------
+Correlation with engagement rate: 0.2410

@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Instagram Post Analytics</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(135deg, #0a0a0a 0%, #1a1a1a 100%);
+      color: #f0f0f0;
+    }
+    .page-wrap {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 40px 20px 80px;
+    }
+    .header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+    .header .logo {
+      font-size: 2.4rem;
+      font-weight: 800;
+      background: linear-gradient(90deg, #ffffff, #aaaaaa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: -0.5px;
+    }
+    .header p {
+      margin-top: 8px;
+      color: #aaa;
+      font-size: 0.95rem;
+    }
+    .input-card {
+      background: rgba(255,255,255,0.06);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 20px;
+      padding: 28px 32px;
+      margin-bottom: 32px;
+    }
+    .input-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .url-input {
+      flex: 1;
+      min-width: 200px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.25);
+      border-radius: 12px;
+      padding: 14px 18px;
+      color: #fff;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .url-input::placeholder { color: #666; }
+    .url-input:focus { border-color: #ffffff; }
+    .analyze-btn {
+      background: linear-gradient(135deg, #ffffff 0%, #e0e0e0 100%);
+      color: #000000;
+      border: none;
+      border-radius: 12px;
+      padding: 14px 28px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+      white-space: nowrap;
+      box-shadow: 0 4px 15px rgba(255,255,255,0.1);
+    }
+    .analyze-btn:hover { opacity: 0.9; transform: translateY(-2px); }
+    .analyze-btn:active { transform: scale(0.98); }
+    .analyze-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .demo-notice {
+      display: none;
+      margin-top: 14px;
+      background: rgba(255, 170, 0, 0.12);
+      border: 1px solid rgba(255, 170, 0, 0.35);
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 0.84rem;
+      color: #ffc14e;
+    }
+    .demo-notice.visible { display: block; }
+    .error-box {
+      display: none;
+      background: rgba(220,50,80,0.15);
+      border: 1px solid rgba(220,50,80,0.4);
+      border-radius: 10px;
+      padding: 12px 18px;
+      margin-top: 14px;
+      color: #ff7090;
+      font-size: 0.88rem;
+    }
+    .error-box.visible { display: block; }
+    .spinner-wrap {
+      display: none;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+      padding: 40px 0;
+      color: #aaa;
+    }
+    .spinner-wrap.visible { display: flex; }
+    .spinner {
+      width: 36px; height: 36px;
+      border: 3px solid rgba(255,255,255,0.12);
+      border-top-color: #ffffff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .results { display: none; }
+    .results.visible { display: block; }
+    .profile-strip {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 16px;
+      padding: 18px 22px;
+      margin-bottom: 24px;
+    }
+    .avatar {
+      width: 52px; height: 52px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #444, #888);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.4rem; font-weight: 700; flex-shrink: 0;
+    }
+    .profile-info .username { font-size: 1.05rem; font-weight: 700; }
+    .profile-info .post-url { font-size: 0.78rem; color: #888; margin-top: 3px; }
+    .profile-info .post-url a { color: #aaaaaa; text-decoration: none; }
+    .profile-info .post-url a:hover { text-decoration: underline; }
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .metric-card {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 16px;
+      padding: 20px 18px;
+      text-align: center;
+      transition: transform 0.2s, box-shadow 0.2s;
+      min-height: 110px;
+    }
+    .metric-card:hover { transform: translateY(-4px); box-shadow: 0 8px 25px rgba(255,255,255,0.08); }
+    .metric-card .icon { font-size: 1.6rem; margin-bottom: 8px; }
+    .metric-card .value { font-size: 1.65rem; font-weight: 800; word-break: break-word; }
+    .metric-card .label { font-size: 0.75rem; color: #888; margin-top: 4px; text-transform: uppercase; letter-spacing: 0.6px; white-space: normal; }
+    .card-likes { border-top: 3px solid #ff0000; }
+    .card-comments { border-top: 3px solid #00a8ff; }
+    .card-shares { border-top: 3px solid #ff9800; }
+    .card-reposts { border-top: 3px solid #8e44ad; }
+    .card-engagement { border-top: 3px solid #00d97e; }
+    .card-hashtags { border-top: 3px solid #ffd700; }
+    .card-caption { border-top: 3px solid #ff69b4; }
+    .card-est { border-top: 3px solid #9d4edd; }
+    .section-card {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 16px;
+      padding: 22px 24px;
+      margin-bottom: 20px;
+    }
+    .section-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #ccc;
+      margin-bottom: 16px;
+    }
+    .hashtag-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .pill {
+      background: rgba(100, 150, 255, 0.15);
+      border: 1px solid rgba(100, 150, 255, 0.4);
+      border-radius: 20px;
+      padding: 6px 14px;
+      font-size: 0.82rem;
+      color: #6db3ff;
+      transition: all 0.2s;
+    }
+    .pill:hover {
+      background: rgba(100, 150, 255, 0.25);
+      transform: scale(1.05);
+    }
+    .hashtag-chart {
+      height: 250px;
+      position: relative;
+    }
+    .caption-box {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px;
+      padding: 16px;
+      font-size: 0.92rem;
+      line-height: 1.6;
+      color: #ddd;
+    }
+    .hashtag { color: #6db3ff; font-weight: 500; }
+    .insight-list {
+      list-style: none;
+      padding: 0;
+    }
+    .insight-list li {
+      display: flex;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      font-size: 0.9rem;
+      color: #ccc;
+    }
+    .insight-list li:last-child { border-bottom: none; }
+    .insight-list li .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #ffffff, #888888);
+      margin-top: 5px;
+      flex-shrink: 0;
+    }
+    @media (max-width: 520px) {
+      .metrics-grid { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="page-wrap">
+
+  <div class="header">
+    <div class="logo">📊 Instagram Analytics</div>
+    <p>Paste any public Instagram post link to get detailed analytics</p>
+  </div>
+
+  <div class="input-card">
+    <div class="input-row" style="flex-direction: column; gap: 12px;">
+      <textarea
+        id="urlInput"
+        class="url-input"
+        placeholder="Enter Instagram URLs, one per line:&#10;https://www.instagram.com/p/XXXXXXXXXX/&#10;https://www.instagram.com/p/YYYYYYYYYY/"
+        rows="4"
+        style="resize: vertical; min-height: 80px;"
+      ></textarea>
+      <button class="analyze-btn" id="analyzeBtn" onclick="analyze()">Analyze Posts →</button>
+    </div>
+    <div class="demo-notice" id="demoNotice">
+      ⚠️ Demo Mode: Generated realistic analytics based on post structure.
+    </div>
+    <div class="error-box" id="errorBox"></div>
+  </div>
+
+  <div class="spinner-wrap" id="spinnerWrap">
+    <div class="spinner"></div>
+    <span>Analyzing post…</span>
+  </div>
+
+  <div class="results" id="results">
+
+    <div class="profile-strip">
+      <div class="avatar" id="avatarLetter">?</div>
+      <div class="profile-info">
+        <div class="username" id="profileUsername">—</div>
+        <div class="post-url">
+          <a id="profilePostLink" href="#" target="_blank" rel="noopener">View on Instagram ↗</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="metrics-grid">
+      <div class="metric-card card-likes">
+        <div class="icon">❤️</div>
+        <div class="value" id="cardLikes">—</div>
+        <div class="label">Likes</div>
+      </div>
+      <div class="metric-card card-comments">
+        <div class="icon">💬</div>
+        <div class="value" id="cardComments">—</div>
+        <div class="label">Comments</div>
+      </div>
+      <div class="metric-card card-engagement">
+        <div class="icon">📈</div>
+        <div class="value" id="cardEngagement">—</div>
+        <div class="label">Engagement %</div>
+      </div>
+      <div class="metric-card card-hashtags">
+        <div class="icon">#️⃣</div>
+        <div class="value" id="cardHashtags">—</div>
+        <div class="label">Hashtags</div>
+      </div>
+      <div class="metric-card card-caption">
+        <div class="icon">✍️</div>
+        <div class="value" id="cardCaptionWords">—</div>
+        <div class="label">Caption Words</div>
+      </div>
+      <div class="metric-card card-est">
+        <div class="icon">🔁</div>
+        <div class="value" id="cardInteractions">—</div>
+        <div class="label">Total Interactions</div>
+      </div>
+    </div>
+
+    <div class="section-card" id="hashtagSection" style="display:none">
+      <div class="section-title">📌 Top Hashtags</div>
+      <div class="hashtag-pills" id="hashtagPills"></div>
+      <div class="hashtag-chart">
+        <canvas id="hashtagChart"></canvas>
+      </div>
+    </div>
+
+    <div class="section-card" id="captionSection" style="display:none">
+      <div class="section-title">💭 Post Caption</div>
+      <div class="caption-box" id="captionBox"></div>
+    </div>
+
+    <div class="section-card">
+      <div class="section-title">💡 Key Insights</div>
+      <ul class="insight-list" id="insightList"></ul>
+    </div>
+
+  </div>
+</div>
+
+<script>
+let hashtagChart = null;
+
+function fmt(n) {
+  if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + "M";
+  if (n >= 1_000) return (n / 1_000).toFixed(1) + "K";
+  return n.toString();
+}
+
+function highlightHashtags(text) {
+  return text.replace(/#\w+/g, match => `<span class="hashtag">${match}</span>`);
+}
+
+function buildInsights(data) {
+  const insights = [];
+
+  if (data.likes > 50000) insights.push("🔥 This post is trending with exceptional engagement!");
+  else if (data.likes > 20000) insights.push("⭐ Strong performance — well above average reach.");
+  else if (data.likes > 5000) insights.push("👍 Good performance for this content type.");
+
+  if (data.engagement_rate >= 5) insights.push("📊 Excellent engagement rate — audience is highly responsive!");
+  else if (data.engagement_rate >= 2.5) insights.push("📊 Strong engagement — people are interacting with this post.");
+  else insights.push("📊 Moderate engagement — consider improving your call-to-action.");
+
+  if (data.hashtag_count >= 20) insights.push(`#️⃣ ${data.hashtag_count} hashtags used — maximum coverage for discovery.`);
+  else if (data.hashtag_count >= 10) insights.push(`#️⃣ ${data.hashtag_count} hashtags used — solid hashtag coverage.`);
+  else insights.push(`#️⃣ ${data.hashtag_count} hashtags used — you can add more for better reach.`);
+
+  if (data.caption_words < 15) insights.push("✍️ Short caption — consider adding more context for engagement.");
+  else if (data.caption_words > 150) insights.push("✍️ Detailed caption — great for storytelling!");
+  else insights.push("✍️ Caption length is good — clear and readable.");
+
+  const ratio = data.likes > 0 ? data.comments / data.likes : 0;
+  if (ratio >= 0.08) insights.push("💬 Outstanding comment ratio — this post sparks conversation!");
+  else if (ratio >= 0.04) insights.push("💬 Good comment engagement — people are responding positively.");
+  else insights.push("💬 Try ending captions with questions to boost comments.");
+
+  if (data.is_video && data.video_views > 0) {
+    const playRate = ((data.video_views - data.likes) / data.video_views * 100).toFixed(1);
+    insights.push(`🎥 Video performed well with ${fmt(data.video_views)} views (${playRate}% watched beyond first 3 seconds).`);
+  }
+
+  return insights;
+}
+
+async function analyze() {
+  const urls = document.getElementById("urlInput").value.trim();
+  if (!urls) return alert("Please enter Instagram URLs");
+
+  document.getElementById("analyzeBtn").disabled = true;
+  document.getElementById("errorBox").classList.remove("visible");
+  document.getElementById("demoNotice").classList.remove("visible");
+  document.getElementById("results").classList.remove("visible");
+  document.getElementById("spinnerWrap").classList.add("visible");
+
+  let data;
+  try {
+    const res = await fetch("/api/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ urls }),
+    });
+    data = await res.json();
+  } catch (err) {
+    showError("Network error — make sure the server is running.");
+    return;
+  } finally {
+    document.getElementById("spinnerWrap").classList.remove("visible");
+    document.getElementById("analyzeBtn").disabled = false;
+  }
+
+  if (!data.ok) {
+    showError(data.error || "Unknown error.");
+    return;
+  }
+
+  renderResults(data);
+}
+
+function showError(msg) {
+  const box = document.getElementById("errorBox");
+  box.textContent = "❌ " + msg;
+  box.classList.add("visible");
+}
+
+function renderResults(data) {
+  if (data.results.some(r => r.source === "demo")) {
+    document.getElementById("demoNotice").classList.add("visible");
+  }
+
+  // Clear previous results
+  const resultsDiv = document.getElementById("results");
+  resultsDiv.innerHTML = '';
+
+  // Add summary
+  const summaryCard = document.createElement("div");
+  summaryCard.className = "section-card";
+  summaryCard.innerHTML = `
+    <div class="section-title">📊 Summary of ${data.summary.total_posts} Posts</div>
+    <div class="metrics-grid">
+      <div class="metric-card card-likes">
+        <div class="icon">❤️</div>
+        <div class="value">${fmt(data.summary.total_likes)}</div>
+        <div class="label">Total Likes</div>
+      </div>
+      <div class="metric-card card-comments">
+        <div class="icon">💬</div>
+        <div class="value">${fmt(data.summary.total_comments)}</div>
+        <div class="label">Total Comments</div>
+      </div>
+      <div class="metric-card card-shares">
+        <div class="icon">🔁</div>
+        <div class="value">${fmt(data.summary.total_shares)}</div>
+        <div class="label">Total Shares</div>
+      </div>
+      <div class="metric-card card-reposts">
+        <div class="icon">🔄</div>
+        <div class="value">${fmt(data.summary.total_reposts)}</div>
+        <div class="label">Total Reposts</div>
+      </div>
+      <div class="metric-card card-engagement">
+        <div class="icon">📈</div>
+        <div class="value">${data.summary.avg_engagement_rate}%</div>
+        <div class="label">Avg Engagement</div>
+      </div>
+      <div class="metric-card card-hashtags">
+        <div class="icon">#️⃣</div>
+        <div class="value">${data.summary.total_hashtags}</div>
+        <div class="label">Total Hashtags</div>
+      </div>
+    </div>
+  `;
+  resultsDiv.appendChild(summaryCard);
+
+  // Add comparison if multiple posts
+  if (data.results.length > 1) {
+    const validResults = data.results.filter(r => !r.error);
+    if (validResults.length > 1) {
+      const comparisonCard = document.createElement("div");
+      comparisonCard.className = "section-card";
+      const mostLikes = validResults.reduce((max, r) => r.likes > max.likes ? r : max);
+      const mostComments = validResults.reduce((max, r) => r.comments > max.comments ? r : max);
+      const highestEngagement = validResults.reduce((max, r) => r.engagement_rate > max.engagement_rate ? r : max);
+      const mostHashtags = validResults.reduce((max, r) => r.hashtag_count > max.hashtag_count ? r : max);
+      const mostShares = validResults.reduce((max, r) => r.shares_estimate > max.shares_estimate ? r : max);
+      const mostReposts = validResults.reduce((max, r) => r.reposts_estimate > max.reposts_estimate ? r : max);
+
+      comparisonCard.innerHTML = `
+        <div class="section-title">🏆 Top Performers</div>
+        <div class="metrics-grid">
+          <div class="metric-card card-likes">
+            <div class="icon">❤️</div>
+            <div class="value">@${mostLikes.username}</div>
+            <div class="label">${fmt(mostLikes.likes)} likes</div>
+          </div>
+          <div class="metric-card card-comments">
+            <div class="icon">💬</div>
+            <div class="value">@${mostComments.username}</div>
+            <div class="label">${fmt(mostComments.comments)} comments</div>
+          </div>
+          <div class="metric-card card-shares">
+            <div class="icon">🔁</div>
+            <div class="value">@${mostShares.username}</div>
+            <div class="label">${fmt(mostShares.shares_estimate)} shares</div>
+          </div>
+          <div class="metric-card card-reposts">
+            <div class="icon">🔄</div>
+            <div class="value">@${mostReposts.username}</div>
+            <div class="label">${fmt(mostReposts.reposts_estimate)} reposts</div>
+          </div>
+          <div class="metric-card card-engagement">
+            <div class="icon">📈</div>
+            <div class="value">@${highestEngagement.username}</div>
+            <div class="label">${highestEngagement.engagement_rate}% engagement</div>
+          </div>
+          <div class="metric-card card-hashtags">
+            <div class="icon">#️⃣</div>
+            <div class="value">@${mostHashtags.username}</div>
+            <div class="label">${mostHashtags.hashtag_count} hashtags</div>
+          </div>
+        </div>
+      `;
+      resultsDiv.appendChild(comparisonCard);
+    }
+  }
+
+  // Add individual post results
+  data.results.forEach((postData, index) => {
+    if (postData.error) {
+      const errorCard = document.createElement("div");
+      errorCard.className = "section-card";
+      errorCard.innerHTML = `
+        <div class="section-title">❌ Post ${index + 1}: Error</div>
+        <p>${postData.url}: ${postData.error}</p>
+      `;
+      resultsDiv.appendChild(errorCard);
+      return;
+    }
+
+    const postCard = document.createElement("div");
+    postCard.className = "section-card";
+    postCard.innerHTML = `
+      <div class="section-title">📱 Post ${index + 1}: @${postData.username}</div>
+      <div class="profile-strip">
+        <div class="avatar">${(postData.username || "?")[0].toUpperCase()}</div>
+        <div class="profile-info">
+          <div class="username">@${postData.username}</div>
+          <div class="post-url">
+            <a href="${postData.url}" target="_blank" rel="noopener">View on Instagram ↗</a>
+          </div>
+        </div>
+      </div>
+      <div class="metrics-grid">
+        <div class="metric-card card-likes">
+          <div class="icon">❤️</div>
+          <div class="value">${fmt(postData.likes)}</div>
+          <div class="label">Likes</div>
+        </div>
+        <div class="metric-card card-comments">
+          <div class="icon">💬</div>
+          <div class="value">${fmt(postData.comments)}</div>
+          <div class="label">Comments</div>
+        </div>
+        <div class="metric-card card-shares">
+          <div class="icon">🔁</div>
+          <div class="value">${fmt(postData.shares_estimate)}</div>
+          <div class="label">Shares</div>
+        </div>
+        <div class="metric-card card-reposts">
+          <div class="icon">🔄</div>
+          <div class="value">${fmt(postData.reposts_estimate)}</div>
+          <div class="label">Reposts</div>
+        </div>
+        <div class="metric-card card-engagement">
+          <div class="icon">📈</div>
+          <div class="value">${postData.engagement_rate}%</div>
+          <div class="label">Engagement</div>
+        </div>
+        <div class="metric-card card-hashtags">
+          <div class="icon">#️⃣</div>
+          <div class="value">${postData.hashtag_count}</div>
+          <div class="label">Hashtags</div>
+        </div>
+      </div>
+      ${postData.caption ? `
+      <div class="caption-box">${highlightHashtags(postData.caption)}</div>
+      ` : ''}
+      <ul class="insight-list">
+        ${buildInsights(postData).map(text => `<li><span class="dot"></span><span>${text}</span></li>`).join('')}
+      </ul>
+    `;
+    resultsDiv.appendChild(postCard);
+  });
+
+  document.getElementById("results").classList.add("visible");
+}
+
+function renderHashtagChart(hashtags) {
+  const ctx = document.getElementById("hashtagChart").getContext("2d");
+  if (hashtagChart) hashtagChart.destroy();
+
+  const freqMap = {};
+  hashtags.forEach(ht => {
+    freqMap[ht] = (freqMap[ht] || 0) + 1;
+  });
+  
+  const sorted = Object.entries(freqMap)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 10);
+  
+  const labels = sorted.map(([ht]) => ht);
+  const data = sorted.map(([_, freq]) => freq);
+  const maxFreq = Math.max(...data, 1);
+  const colors = data.map(val => {
+    const intensity = (val / maxFreq) * 100;
+    return 'hsl(215, 85%, ' + (60 + intensity * 0.2) + '%)';
+  });
+
+  hashtagChart = new Chart(ctx, {
+    type: "bar",
+    data: {
+      labels: labels,
+      datasets: [{
+        label: "Frequency",
+        data: data,
+        backgroundColor: colors,
+        borderRadius: 6,
+        borderSkipped: false,
+      }],
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: function(ctx) { return ' Used ' + ctx.parsed.x + ' time(s)'; }
+          },
+        },
+      },
+      scales: {
+        x: {
+          beginAtZero: true,
+          max: maxFreq,
+          ticks: { stepSize: 1, color: "#888" },
+          grid: { color: "rgba(255,255,255,0.05)" },
+        },
+        y: {
+          ticks: { color: "#ccc", font: { size: 12 } },
+          grid: { color: "rgba(255,255,255,0.05)" },
+        },
+      },
+    },
+  });
+}
+</script>
+</body>
+</html>
